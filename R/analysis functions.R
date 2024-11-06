@@ -136,7 +136,10 @@ potential_risks <- function(data){
     risk0 = sum(preeclampsia0) / .N,
     risk1 = sum(preeclampsia1) / .N,
     rd = (sum(preeclampsia1) / .N) - (sum(preeclampsia0) / .N),
-    rr = (sum(preeclampsia1) / .N) / (sum(preeclampsia0) / .N)
+    rr = (sum(preeclampsia1) / .N) / (sum(preeclampsia0) / .N),
+    # Added OR -- Think that they should converge in these cases
+    or = ((sum(preeclampsia1) / .N) / (1 - (sum(preeclampsia1) / .N))) / 
+      (((sum(preeclampsia0) / .N) / (1 - (sum(preeclampsia0) / .N))))
   )] %>% 
     as_tibble()
   
@@ -192,7 +195,9 @@ calculate_risks <- function(dataset, severity_dist){
   # Calculate risk difference and risk ratio
   final_risks_wide[, `:=`(
     rd = risk1 - risk0,
-    rr = risk1 / risk0
+    rr = risk1 / risk0,
+    # Added OR to see if they converge as expected.
+    or = (risk1 / (1-risk1)) / (risk0 / (1-risk0))
   )]
   
   # Return the final results
@@ -227,7 +232,7 @@ aj_estimator <- function(data_subset) {
   # aj <- survfit(Surv(time, outcome) ~ trt, data = data_subset)
   aj <- cuminc(ftime = data_subset$time, fstatus = data_subset$outcome, group = data_subset$trt)
 
-  # Extract hte summary of the survival fit
+  # Extract the summary of the survival fit
   trt0_risk <- last(aj$`0 1`$est)
   trt1_risk <- last(aj$`1 1`$est)
   

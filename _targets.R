@@ -19,7 +19,7 @@ tar_option_set(
   # Packages that your targets need for their tasks.
   packages = c("tibble", "tidyverse", "readxl", "survival", "rlang", "data.table",
                "cmprsk"),
-  seed = 13049857 #,
+  seed = 13049847 #,
   # format = "qs", # Optionally set the default storage format. qs is fast.
   # controller = crew::crew_controller_local(workers = 2, seconds_idle = 3),
   # memory = "transient",
@@ -44,16 +44,16 @@ treatment_effects$param_file = paste0("Parameters_Abortion",
                                       gsub("\\.", "", as.character(treatment_effects$rr_preec)), 
                                       "_EMM.xlsx")
 treatment_effects$n_sim = 1
-treatment_effects$n = 10000
+treatment_effects$n = 5000000 # 10000 # 
 
 
 # Create a dataset with the missing data parameters
 missing_params <- data.frame(
-  # marginal_p_miss_severity = 1.13 * c(0, 0.025, 0.05,
-  #                                     0, 0.100, 0.20),
   marginal_p_miss_severity = c(0, 0.025, 0.05,
-                               0, 0.100, 0.20) * 0.3,
-  beta12 = 2.5, 
+                               0, 0.100, 0.20),
+  # marginal_p_miss_severity = c(0, 0.025, 0.05,
+  #                              0, 0.100, 0.20) * 0.3,
+  beta12 = 1.3, #2.55, 
   marginal_p_miss_miscarriage = c(4.9 * c(0.05, 0.025, 0,
                                           0.20, 0.100, 0)),
   # Cut it down from 5 so not too large
@@ -98,10 +98,24 @@ list(
             pnc_wk = pnc_wk
           )
           ),
-        # Describe the data
+        # Describe the target populations
         targets::tar_target(
           described_data,
           describe_cohort(
+            cohort_data,
+            rr_abortion = rr_abortion,
+            rr_preec = rr_preec,
+            marginal_p_miss_severity = marginal_p_miss_severity,
+            beta12 = beta12,
+            marginal_p_miss_miscarriage = marginal_p_miss_miscarriage,
+            gamma1 = gamma1,
+            pnc_wk = pnc_wk
+          )
+        ),
+        # Describe the analytic samples
+        targets::tar_target(
+          described_analytic_data,
+          describe_analytic(
             cohort_data,
             rr_abortion = rr_abortion,
             rr_preec = rr_preec,
@@ -150,6 +164,14 @@ list(
            calculate_risks(data_prep[obs_outcome_mar_mnar == 1], severity_dist_outcomes) %>% 
             as_tibble()
         ),
+        # ADDED
+        # Get the ORs among all pregnancies, CCA among those with observed outcome
+        # but standardized to the EMM distribution at baseline
+        targets::tar_target(
+          all_preg_or,
+          calculate_risks(data_prep[obs_outcome_mar_mnar == 1], severity_dist_total) %>% 
+            as_tibble()
+        ),
         # Get the risks among high-severity pregnancies using Aalen-Johansen estimator
         targets::tar_target(
           high_sev_aj,
@@ -186,7 +208,8 @@ list(
                         names_prefix = "risk") %>% 
             mutate(
               rd = risk1 - risk0,
-              rr = risk1 / risk0
+              rr = risk1 / risk0,
+              or = (risk1 / (1-risk1)) / (risk0 / (1-risk0))
             )
         ),
         # Get the tibble for all trt outcomes - Assume that treated missing have an outcome
@@ -199,7 +222,8 @@ list(
                         names_prefix = "risk") %>% 
             mutate(
               rd = risk1 - risk0,
-              rr = risk1 / risk0
+              rr = risk1 / risk0,
+              or = (risk1 / (1-risk1)) / (risk0 / (1-risk0))
             )
         ),
         # Get the tibble for all untrt outcomes - Assume that untreated missing have an outcome
@@ -212,7 +236,8 @@ list(
                         names_prefix = "risk") %>% 
             mutate(
               rd = risk1 - risk0,
-              rr = risk1 / risk0
+              rr = risk1 / risk0,
+              or = (risk1 / (1-risk1)) / (risk0 / (1-risk0))
             )
         ),
         # Get the tibble for all no outcomes - Assume that all missing outcomes do not have an outcome
@@ -225,7 +250,8 @@ list(
                         names_prefix = "risk") %>% 
             mutate(
               rd = risk1 - risk0,
-              rr = risk1 / risk0
+              rr = risk1 / risk0,
+              or = (risk1 / (1-risk1)) / (risk0 / (1-risk0))
             )
         ),
         # Combine the analyzed data
@@ -239,6 +265,7 @@ list(
             observed_deliveries = list(observed_deliveries),
             observed_outcomes = list(observed_outcomes),
             tte = list(tte_mar_mnar),
+            all_preg_or = list(all_preg_or), #ADDED
             sens_anal_all_outc = list(sens_anal_mar_mnar_all_outc),
             sens_anal_trt_outc = list(sens_anal_mar_mnar_trt_outc),
             sens_anal_untrt_out = list(sens_anal_mar_mnar_untrt_outc),
@@ -255,10 +282,16 @@ list(
             )
         )
       ),
-      # Combine all of the descriptive statistics together
+      # Combine all of the descriptive statistics for the study samples togethert
       tarchetypes::tar_combine(
         scenario_descriptives,
         mapped2[["described_data"]],
+        command = dplyr::bind_rows(!!!.x)
+      ),
+      # Combine all of the descriptive statsitics for the analytic samples together
+      tarchetypes::tar_combine(
+        scenario_descriptives_analytic,
+        mapped2[["described_analytic_data"]],
         command = dplyr::bind_rows(!!!.x)
       ),
       # Combine all of the analyses together
@@ -277,6 +310,13 @@ list(
     command = dplyr::bind_rows(!!!.x)
   ),
   
+  # Combine all of the descriptive pt2 results into one dataset
+  tar_combine(
+    all_descriptives_analytic,
+    mapped1[["scenario_descriptives_analytic"]],
+    command = dplyr::bind_rows(!!!.x)
+  ),
+  
   # Combine all of the analysis results into one dataset 
   tar_combine(
     all_analyses,
@@ -284,8 +324,11 @@ list(
     command = dplyr::bind_rows(!!!.x)
   ),
   
-  # Output a RMD file with all of the output.
-  tar_render(report, "Describe Cohorts.Rmd")
+  # # Output a RMD file with all of the output.
+  # tar_render(report, "Describe Cohorts.Rmd"),
+  
+  # Output a RMD file with all of the output - figures for manuscript.
+  tar_render(manuscript_report, "Describe Cohorts Manuscript.Rmd")
   
   
 )
