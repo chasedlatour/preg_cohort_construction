@@ -1,0 +1,473 @@
+---
+title: "Describe Cohorts Manuscript"
+author: "Chase Latour"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    code_folding: hide
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(targets)
+library(tidyverse)
+library(kableExtra)
+
+```
+
+# Objetives
+
+The goal of this program is to describe the pregnancy cohorts created for each analytic dataset.
+
+# Data
+
+First, we must read in the necessary data files. 
+
+```{r}
+
+describe <- tar_read(all_descriptives)
+
+describe_analytic1 <- tar_read(all_descriptives_analytic)
+
+describe_analytic <- describe %>% 
+  mutate(
+    n_low_num = as.double(str_extract(n_low, "^\\d+")),
+    n_med_num = as.double(str_extract(n_med, "^\\d+")),
+    n_high_num = as.double(str_extract(n_high, "^\\d+")),
+    n_rural = as.double(str_extract(n_rural, "^\\d+")),
+    n_total = n_low_num + n_med_num + n_high_num,
+    n_preec = as.double(str_extract(n_preeclampsia, "^\\d+")),
+  ) %>% 
+  select(trt, rr_abortion, rr_preec, marginal_p_miss_severity,
+         marginal_p_miss_miscarriage, n_total, n_preec) %>% 
+  left_join(describe_analytic1, by = c("trt", "rr_abortion", "rr_preec", 
+                                       "marginal_p_miss_severity", 
+                                       "marginal_p_miss_miscarriage"))
+
+analyses <- tar_read(all_analyses)
+
+```
+
+# Prep the Data
+
+Prepare the dataset for printing in figures/tables.
+
+```{r}
+
+# First, prepare the dataset
+analyses2 <- analyses %>% 
+  mutate(
+    truth = map(potential_risks, ~.x %>% rename_with(~paste0("truth_", .))),
+    observed_del = map(observed_deliveries, ~.x %>%  rename_with(~paste0("obs_del_", .))),
+    observed_out = map(observed_outcomes, ~.x %>% rename_with(~paste0("obs_out_", .))),
+    tte = map(tte, ~.x %>% rename_with(~paste0("all_preg_", .))),
+    all_preg_or = map(all_preg_or, ~.x %>% rename_with(~paste0("all_preg_or_", .))), # ADDED
+    all_outc = map(sens_anal_all_outc, ~.x %>% rename_with(~paste0("all_preg_all_outc_", .))),
+    trt_outc = map(sens_anal_trt_outc, ~.x %>% rename_with(~paste0("trt_preg_outc_", .))),
+    untrt_outc = map(sens_anal_untrt_out, ~.x %>% rename_with(~paste0("untrt_preg_outc_", .))),
+    no_outc = map(sens_anal_no_outc, ~.x %>% rename_with(~paste0("all_preg_no_outc_", .)))
+  ) %>% 
+  select(rr_abortion, rr_preec, marginal_p_miss_severity, marginal_p_miss_miscarriage,
+         truth, observed_del, observed_out, tte, all_preg_or, all_outc, # ADDED
+         trt_outc, untrt_outc, no_outc) %>% 
+  unnest(c(truth, observed_del, observed_out, tte, all_preg_or, # ADDED
+           all_outc, trt_outc, untrt_outc, no_outc)) %>% 
+  mutate(
+    obs_del_risk0_bias = 100*(obs_del_risk0 - truth_risk0),
+    obs_del_risk1_bias = 100*(obs_del_risk1 - truth_risk1),
+    obs_del_rd_bias = 100*(obs_del_rd - truth_rd),
+    obs_del_rr_bias = log(obs_del_rr) - log(truth_rr),
+    obs_del_or_bias = log(obs_del_or) - log(truth_or),
+    obs_out_risk0_bias = 100*(obs_out_risk0 - truth_risk0),
+    obs_out_risk1_bias = 100*(obs_out_risk1 - truth_risk1),
+    obs_out_rd_bias = 100*(obs_out_rd - truth_rd),
+    obs_out_rr_bias = log(obs_out_rr) - log(truth_rr),
+    obs_out_or_bias = log(obs_out_or) - log(truth_or),
+    all_preg_risk0_bias = 100*(all_preg_risk0 - truth_risk0),
+    all_preg_risk1_bias = 100*(all_preg_risk1 - truth_risk1),
+    all_preg_rd_bias = 100*(all_preg_rd - truth_rd),
+    all_preg_rr_bias = log(all_preg_rr) - log(truth_rr),
+    all_preg_or_bias = log(all_preg_or_or) - log(truth_or),
+    
+    # Add in the bias for the sensitivity analyses
+    all_preg_all_outc_risk0_bias = 100*(all_preg_all_outc_risk0 - truth_risk0),
+    all_preg_all_outc_risk1_bias = 100*(all_preg_all_outc_risk1 - truth_risk1),
+    all_preg_all_outc_rd_bias = 100*(all_preg_all_outc_rd - truth_rd),
+    all_preg_all_outc_rr_bias = log(all_preg_all_outc_rr) - log(truth_rr),
+    
+    trt_preg_outc_risk0_bias = 100*(trt_preg_outc_risk0 - truth_risk0),
+    trt_preg_outc_risk1_bias = 100*(trt_preg_outc_risk1 - truth_risk1),
+    trt_preg_outc_rd_bias = 100*(trt_preg_outc_rd - truth_rd),
+    trt_preg_outc_rr_bias = log(trt_preg_outc_rr) - log(truth_rr),
+    
+    untrt_preg_outc_risk0_bias = 100*(untrt_preg_outc_risk0 - truth_risk0),
+    untrt_preg_outc_risk1_bias = 100*(untrt_preg_outc_risk1 - truth_risk1),
+    untrt_preg_outc_rd_bias = 100*(untrt_preg_outc_rd - truth_rd),
+    untrt_preg_outc_rr_bias = log(untrt_preg_outc_rr) - log(truth_rr),
+
+    all_preg_no_outc_risk0_bias = 100*(all_preg_no_outc_risk0 - truth_risk0),
+    all_preg_no_outc_risk1_bias = 100*(all_preg_no_outc_risk1 - truth_risk1),
+    all_preg_no_outc_rd_bias = 100*(all_preg_no_outc_rd - truth_rd),
+    all_preg_no_outc_rr_bias = log(all_preg_no_outc_rr) - log(truth_rr),
+    
+    # Make all the RDs as per 100 pregnancies
+    truth_rd = 100*truth_rd,
+    obs_del_rd = 100*obs_del_rd,
+    obs_out_rd = 100*obs_out_rd,
+    all_preg_rd = 100*all_preg_rd,
+    all_preg_all_outc_rd = 100*all_preg_all_outc_rd,
+    trt_preg_outc_rd = 100*trt_preg_outc_rd,
+    untrt_preg_outc_rd = 100*untrt_preg_outc_rd,
+    all_preg_no_outc_rd = 100*all_preg_no_outc_rd
+  ) %>% 
+  # select(-c(ends_with("pnc_wk"), ends_with("risk0"), ends_with("risk1")))
+  mutate(
+    marginal_p_miss_severity = marginal_p_miss_severity, #1.13,
+    marginal_p_miss_miscarriage = marginal_p_miss_miscarriage / 4.9
+  ) %>% 
+  select(-c(all_preg_or_risk0, all_preg_or_risk1, all_preg_or_rd, all_preg_or_rr))
+
+```
+
+Prepare the data for figures.
+
+```{r}
+
+
+###################################
+## PARAMETERS
+
+# Prep the parameter data for printing into figures.
+
+figure_data <- analyses2 %>% 
+  pivot_longer(
+    cols = !c(rr_abortion, rr_preec, marginal_p_miss_severity, marginal_p_miss_miscarriage),
+    names_to = "estimate",
+    values_to = "value"
+  ) %>% 
+  mutate(
+    Cohort = case_when(grepl("truth", estimate) ~ "Truth",
+                       grepl("obs_del", estimate) ~ "Observed Deliveries",
+                       grepl("obs_out", estimate) ~ "Observed Outcomes",
+                       grepl("all_preg_all_outc", estimate) ~ "Sens: All Pregnancies Outcome",
+                       grepl("untrt_preg_outc", estimate) ~ "Sens: Untrt Pregnancies Outcome",
+                       grepl("trt_preg_outc", estimate) ~ "Sens: Trt Pregnancies Outcome",
+                       grepl("all_preg_no_outc", estimate) ~ "Sens: All Pregnancies No Outcome",
+                       grepl("all_preg", estimate) ~ "Observed Pregnancies"),
+    parameter = case_when(grepl("_risk0", estimate) ~ "Risk, Non-Initiators",
+                          grepl("_risk1", estimate) ~ "Risk, Initiators",
+                          grepl("_rd", estimate) ~ "Risk Difference",
+                          grepl("_rr", estimate) ~ "Risk Ratio",
+                          grepl("_or", estimate) ~ "Odds Ratio"),
+    missing = paste0(marginal_p_miss_severity,"/", marginal_p_miss_miscarriage) ,
+    missing = factor(missing,
+                     levels = c("0/0.05", "0.025/0.025", "0.05/0",
+                                "0/0.2",  "0.1/0.1",     "0.2/0"))
+  ) %>% 
+  filter(!grepl("_bias", estimate))
+
+truths <- figure_data %>% 
+  filter(Cohort == "Truth") %>% 
+  rename(truth = value) %>% 
+  select(rr_abortion, rr_preec, missing, parameter, truth)
+
+estimates <- figure_data %>% 
+  filter(Cohort != "Truth")
+
+figure_data2 <- left_join(estimates, truths, by = c("rr_abortion", "rr_preec",
+                                                    "missing", "parameter")) %>% 
+  mutate(
+    scenario = case_when(
+      rr_abortion == 0.5 ~ "Decrease risk of miscarriage",
+      rr_abortion == 1.0 ~ "No effect on risk of miscarriage",
+      rr_abortion == 2.0 ~ "Increase risk of miscarriage"
+    ),
+    scenario = factor(scenario, 
+                      levels = c("Decrease risk of miscarriage",
+                                 "No effect on risk of miscarriage",
+                                 "Increase risk of miscarriage"))
+  )
+
+
+# Restrict to those results where ~5% of the study population is LTFU
+
+figure_data2_5pct <- figure_data2 %>% 
+  filter(missing %in% c("0/0.05", "0.025/0.025", "0.05/0"))
+
+# Restrict ot those results where ~20% of the study population is LTFU
+
+figure_data2_20pct <- figure_data2 %>% 
+  filter(missing %in% c("0/0.2", "0.1/0.1", "0.2/0"))
+
+
+
+
+
+
+###################################
+## BIAS
+
+
+# Prep the bias data for printing into figures.
+
+bias_figure_data <- analyses2 %>% 
+  pivot_longer(
+    cols = !c(rr_abortion, rr_preec, marginal_p_miss_severity, marginal_p_miss_miscarriage),
+    names_to = "estimate",
+    values_to = "value"
+  ) %>% 
+  mutate(
+    Cohort = case_when(grepl("truth", estimate) ~ "Truth",
+                       grepl("obs_del", estimate) ~ "Observed Deliveries",
+                       grepl("obs_out", estimate) ~ "Observed Outcomes",
+                       grepl("all_preg_all_outc", estimate) ~ "Sens: All Pregnancies Outcome",
+                       grepl("untrt_preg_outc", estimate) ~ "Sens: Untrt Pregnancies Outcome",
+                       grepl("trt_preg_outc", estimate) ~ "Sens: Trt Pregnancies Outcome",
+                       grepl("all_preg_no_outc", estimate) ~ "Sens: All Pregnancies No Outcome",
+                       grepl("all_preg", estimate) ~ "Observed Pregnancies"),
+    parameter = case_when(grepl("_risk0", estimate) ~ "Risk, Non-Initiators",
+                          grepl("_risk1", estimate) ~ "Risk, Initiators",
+                          grepl("_rd", estimate) ~ "Risk Difference",
+                          grepl("_rr", estimate) ~ "Risk Ratio",
+                          grepl("_or", estimate) ~ "Odds Ratio"),
+    missing = paste0(marginal_p_miss_severity,"/", marginal_p_miss_miscarriage) ,
+    missing = factor(missing,
+                     levels = c("0/0.05", "0.025/0.025", "0.05/0",
+                                "0/0.2",  "0.1/0.1",     "0.2/0"))
+  ) %>% 
+  filter(grepl("_bias", estimate)) %>% 
+  mutate(
+    scenario = case_when(
+      rr_abortion == 0.5 ~ "Decrease risk of miscarriage",
+      rr_abortion == 1.0 ~ "No effect on risk of miscarriage",
+      rr_abortion == 2.0 ~ "Increase risk of miscarriage"
+    ),
+    scenario = factor(scenario, 
+                      levels = c("Decrease risk of miscarriage",
+                                 "No effect on risk of miscarriage",
+                                 "Increase risk of miscarriage"))
+  )
+
+
+# Restrict to those results where ~5% of the study population is LTFU
+
+bias_figure_data2_5pct <- bias_figure_data %>% 
+  filter(missing %in% c("0/0.05", "0.025/0.025", "0.05/0"))
+
+# Restrict ot those results where ~20% of the study population is LTFU
+
+bias_figure_data2_20pct <- bias_figure_data %>% 
+  filter(missing %in% c("0/0.2", "0.1/0.1", "0.2/0"))
+
+
+
+
+```
+
+
+
+
+
+# Output Tabular Results
+Create kable with description of a specified dataset. Do this for each RR combination.
+
+
+# Figures: Bias by Effect on Miscarriage
+
+Create the functions to output the figures.
+
+```{r}
+
+
+create_biasfigure_nosens <- function(dataset, parameter, rr_preec, rr_miscarriage, title, y_min, y_max, parameter_yaxis = "Risk Difference (per 100)"){
+  
+  param <- sym(parameter)
+  rr_abort <- sym(rr_miscarriage)
+  rr_preeclampsia <- sym(rr_preec)
+  
+  wong_colors <- c("#000000", "#E69F00", "#56B4E9")
+  
+  plot <- dataset  %>% 
+  
+  bias_figure_data2_20pct %>% 
+    filter(!grepl("Sens", Cohort)) %>% 
+    filter(rr_preec == 1) %>%
+    filter(parameter == param) %>% 
+    filter(rr_abortion == 1) %>% 
+    filter(missing != "0.1/0.1") %>% 
+    ggplot(aes(x = missing, y = value, color = Cohort, shape = Cohort)) +
+    geom_point(size = 2, position = position_dodge(0.5)) +
+    geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
+    xlab("Source of Missing Outcome Data") + 
+    ylab(paste0("Bias in the Risk Ratio (Log-Transformed)")) +
+    ggtitle("Risk Ratio") +
+    scale_x_discrete(
+      limits = c("0/0.2", "0.2/0"),
+      labels = c("0/0.2" = "100% MNAR", "0.2/0" = "100% MAR")
+    ) +
+    theme_bw() +
+    theme(
+      legend.title = element_text(size = 8),
+      legend.text = element_text(size = 8),
+      strip.text = element_text(size = 7.5),
+      axis.title.y = element_text(size = 9)
+    ) +
+    ylim(-0.4, 0.4) +
+    scale_color_manual(values = wong_colors)
+  
+  return(plot)
+  
+}
+
+
+
+
+```
+
+
+
+### Treatment has a null effect on miscarriage and preeclampsia
+
+~20% of study participants are LTFU
+
+```{r}
+
+wong_colors <- c("#000000", "#E69F00", "#56B4E9")
+
+pdf("Bias Risk Difference by Missingness - Miscarriage Null Preeclampsia Null - ISPE - 20pct.pdf",
+    height = 5, width = 7.5)
+bias_figure_data2_20pct %>% 
+    filter(!grepl("Sens", Cohort)) %>% 
+    filter(rr_preec == 1) %>%
+    filter(parameter == "Risk Difference") %>% 
+    filter(rr_abortion == 1) %>% 
+    filter(missing != "0.1/0.1") %>% 
+    ggplot(aes(x = missing, y = value, color = Cohort, shape = Cohort)) +
+    geom_point(size = 5, position = position_dodge(0.5)) +
+    geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
+    xlab("Source of Missing Outcome Data") + 
+    ylab(paste0("Bias in the Risk Difference (per 100)")) +
+    ggtitle("Risk Difference") +
+    scale_x_discrete(
+      limits = c("0/0.2", "0.2/0"),
+      labels = c("0/0.2" = "100% MNAR", "0.2/0" = "100% MAR")
+    ) +
+    theme_bw() +
+    theme(
+      legend.title = element_text(size = 8),
+      legend.text = element_text(size = 8),
+      strip.text = element_text(size = 7.5),
+      axis.title.y = element_text(size = 22),
+      axis.text.x = element_text(colour = "black", size=22),
+      axis.text.y = element_text(colour = "black", size=22)
+    ) +
+    ylim(-11, 11) +
+    scale_color_manual(values = wong_colors)
+dev.off()
+
+
+pdf("Bias Risk Difference by Missingness - Miscarriage Decreased Preeclampsia Null - ISPE - 20pct.pdf",
+    height = 5, width = 7.5)
+bias_figure_data2_20pct %>% 
+    filter(!grepl("Sens", Cohort)) %>% 
+    filter(rr_preec == 1) %>%
+    filter(parameter == "Risk Difference") %>% 
+    filter(rr_abortion == 0.5) %>% 
+    filter(missing != "0.1/0.1") %>% 
+    ggplot(aes(x = missing, y = value, color = Cohort, shape = Cohort)) +
+    geom_point(size = 5, position = position_dodge(0.5)) +
+    geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
+    xlab("Source of Missing Outcome Data") + 
+    ylab(paste0("Bias in the Risk Difference (per 100)")) +
+    ggtitle("Risk Difference") +
+    scale_x_discrete(
+      limits = c("0/0.2", "0.2/0"),
+      labels = c("0/0.2" = "100% MNAR", "0.2/0" = "100% MAR")
+    ) +
+    theme_bw() +
+    theme(
+      legend.title = element_text(size = 8),
+      legend.text = element_text(size = 8),
+      strip.text = element_text(size = 7.5),
+      axis.title.y = element_text(size = 22),
+      axis.text.x = element_text(colour = "black", size=22),
+      axis.text.y = element_text(colour = "black", size=22)
+    ) +
+    ylim(-11, 11) +
+    scale_color_manual(values = wong_colors)
+dev.off()
+
+
+
+
+
+pdf("Bias Risk Difference by Missingness - Miscarriage Null Preeclampsia Decreased - ISPE - 20pct.pdf",
+    height = 5, width = 7.5)
+bias_figure_data2_20pct %>% 
+    filter(!grepl("Sens", Cohort)) %>% 
+    filter(rr_preec == 0.5) %>%
+    filter(parameter == "Risk Difference") %>% 
+    filter(rr_abortion == 1) %>% 
+    filter(missing != "0.1/0.1") %>% 
+    ggplot(aes(x = missing, y = value, color = Cohort, shape = Cohort)) +
+    geom_point(size = 5, position = position_dodge(0.5)) +
+    geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
+    xlab("Source of Missing Outcome Data") + 
+    ylab(paste0("Bias in the Risk Difference (per 100)")) +
+    ggtitle("Risk Difference") +
+    scale_x_discrete(
+      limits = c("0/0.2", "0.2/0"),
+      labels = c("0/0.2" = "100% MNAR", "0.2/0" = "100% MAR")
+    ) +
+    theme_bw() +
+    theme(
+      legend.title = element_text(size = 8),
+      legend.text = element_text(size = 8),
+      strip.text = element_text(size = 7.5),
+      axis.title.y = element_text(size = 22),
+      axis.text.x = element_text(colour = "black", size=22),
+      axis.text.y = element_text(colour = "black", size=22)
+    ) +
+    ylim(-11, 11) +
+    scale_color_manual(values = wong_colors)
+dev.off()
+
+
+
+
+
+pdf("Bias Risk Difference by Missingness - Miscarriage Decreased Preeclampsia Decreased - ISPE - 20pct.pdf",
+    height = 5, width = 7.5)
+bias_figure_data2_20pct %>% 
+    filter(!grepl("Sens", Cohort)) %>% 
+    filter(rr_preec == 0.5) %>%
+    filter(parameter == "Risk Difference") %>% 
+    filter(rr_abortion == 0.5) %>% 
+    filter(missing != "0.1/0.1") %>% 
+    ggplot(aes(x = missing, y = value, color = Cohort, shape = Cohort)) +
+    geom_point(size = 5, position = position_dodge(0.5)) +
+    geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
+    xlab("Source of Missing Outcome Data") + 
+    ylab(paste0("Bias in the Risk Difference (per 100)")) +
+    ggtitle("Risk Difference") +
+    scale_x_discrete(
+      limits = c("0/0.2", "0.2/0"),
+      labels = c("0/0.2" = "100% MNAR", "0.2/0" = "100% MAR")
+    ) +
+    theme_bw() +
+    theme(
+      legend.title = element_text(size = 8),
+      legend.text = element_text(size = 8),
+      strip.text = element_text(size = 12),
+      axis.title.y = element_text(size = 22),
+      axis.text.x = element_text(colour = "black", size=22),
+      axis.text.y = element_text(colour = "black", size=22)
+    ) +
+    ylim(-11, 11) +
+    scale_color_manual(values = wong_colors)
+dev.off()
+
+```
+

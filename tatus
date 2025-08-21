@@ -1,0 +1,14 @@
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{0}: checkout: moving from AJE to main
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{1}: checkout: moving from main to AJE
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{2}: checkout: moving from AJE to main
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{3}: checkout: moving from AJE to AJE
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{4}: checkout: moving from AJE to AJE
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{5}: checkout: moving from main to AJE
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{6}: reset: moving to HEAD
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{7}: checkout: moving from AJE to main
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{8}: checkout: moving from AJE to AJE
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{9}: checkout: moving from main to AJE
+[33m778d985[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mAJE[m[33m)[m HEAD@{10}: commit: Updated figures.
+[33m0eba137[m HEAD@{11}: pull: Fast-forward
+[33m2490923[m HEAD@{12}: pull --rebase: Fast-forward
+[33m58dc7b1[m HEAD@{13}: clone: from https://github.com/chasedlatour/preg_cohort_construction.git
