@@ -44,7 +44,7 @@ treatment_effects$param_file = paste0("Parameters_Abortion",
                                       gsub("\\.", "", as.character(treatment_effects$rr_preec)), 
                                       "_EMM.xlsx")
 treatment_effects$n_sim = 1
-treatment_effects$n = 10000000 # 10000 # 200000 # 
+treatment_effects$n = 10000 # 10000000 # 200000 # 
 
 
 # Create a dataset with the missing data parameters

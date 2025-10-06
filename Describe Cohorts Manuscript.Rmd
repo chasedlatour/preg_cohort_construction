@@ -1070,12 +1070,12 @@ create_biasfigure_nosens <- function(dataset, parameter, rr_preec, title, y_min,
     geom_point(size = 2, position = position_dodge(0.5)) +
     facet_wrap(missing ~., nrow = 1, 
                labeller = labeller(missing = 
-                                     c("0/0.05" = "All MNAR: 0% Severity, 100% Miscarriage",
-                                       "0.025/0.025" = "MAR+MNAR: 50% Severity, 50% Miscarriage",
-                                       "0.05/0" = " All MNAR: 100% Severity, 0% Miscarriage",
-                                       "0/0.2" = "All MNAR: 0% Severity, 100% Miscarriage",
-                                       "0.1/0.1" = "MAR+MNAR: 50% Severity, 50% Miscarriage",
-                                       "0.2/0" = "All MAR: 100% Severity, 0% Miscarriage"))) +
+                                     c("0/0.05" = "0% Severity/Rurality, 100% Miscarriage",
+                                       "0.025/0.025" = "50% Severity/Rurality, 50% Miscarriage",
+                                       "0.05/0" = "100% Severity/Rurality, 0% Miscarriage",
+                                       "0/0.2" = "0% Severity/Rurality, 100% Miscarriage",
+                                       "0.1/0.1" = "50% Severity/Rurality, 50% Miscarriage",
+                                       "0.2/0" = "100% Severity/Rurality, 0% Miscarriage"))) +
     geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
     xlab("Effect of Initiation on the Risk of Miscarriage") + 
     ylab(paste0("Bias in the\n", parameter_yaxis)) +
@@ -1128,12 +1128,12 @@ create_biasfigure_sens <- function(dataset, parameter, rr_preec, title, y_min,
     geom_point(size = 2, position = position_dodge(0.5)) +
     facet_wrap(missing ~., nrow = 1, 
                labeller = labeller(missing = 
-                                     c("0/0.05" = "All MNAR: 0% Severity, 100% Miscarriage",
-                                       "0.025/0.025" = "MAR+MNAR: 50% Severity, 50% Miscarriage",
-                                       "0.05/0" = " All MNAR: 100% Severity, 0% Miscarriage",
-                                       "0/0.2" = "All MNAR: 0% Severity, 100% Miscarriage",
-                                       "0.1/0.1" = "MAR+MNAR: 50% Severity, 50% Miscarriage",
-                                       "0.2/0" = "All MAR: 100% Severity, 0% Miscarriage"))) +
+                                     c("0/0.05" = "0% Severity/Rurality, 100% Miscarriage",
+                                       "0.025/0.025" = "50% Severity/Rurality, 50% Miscarriage",
+                                       "0.05/0" = "100% Severity/Rurality, 0% Miscarriage",
+                                       "0/0.2" = "0% Severity/Rurality, 100% Miscarriage",
+                                       "0.1/0.1" = "50% Severity/Rurality, 50% Miscarriage",
+                                       "0.2/0" = "100% Severity/Rurality, 0% Miscarriage"))) +
     geom_hline(aes(yintercept = 0), col = "black", linetype = "dashed") +
     xlab("Effect of Initiation on the Risk of Miscarriage") + 
     ylab(paste0("Bias in the\n", parameter_yaxis)) +
